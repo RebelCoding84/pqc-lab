@@ -7,5 +7,5 @@ key_exchange:
   seed: 1
   failure_injection: false
 metadata:
-  standard: "NIST PQC finalist"
-  note: "Classic McEliece (code-based KEM) via liboqs"
+  classification: "NIST round 4 candidate"
+  note: "Classic McEliece was not selected in round 4. See NIST IR 8545."

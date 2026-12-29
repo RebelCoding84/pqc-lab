@@ -1,4 +1,4 @@
-name: "NIST FIPS 203 Reference Run"
+name: "ML-KEM-768 Reference Run"
 provider: "liboqs"
 key_exchange:
   algorithm: "ML-KEM-768"
@@ -7,5 +7,5 @@ key_exchange:
   seed: 1
   failure_injection: false
 metadata:
-  standard: "NIST FIPS 203"
-  note: "ML-KEM (formerly CRYSTALS-Kyber)"
+  classification: "ML-KEM family"
+  note: "Record the loaded provider version before making any FIPS 203 claim."

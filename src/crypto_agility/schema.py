@@ -121,7 +121,7 @@ def _parse_key_exchange(data: Mapping[str, Any], provider: str | None) -> KeyExc
         hybrid_config = None
 
     iterations = data["iterations"]
-    if not isinstance(iterations, int) or not (1 <= iterations <= 10_000):
+    if type(iterations) is not int or not (1 <= iterations <= 10_000):
         raise ValueError("iterations must be an int between 1 and 10000.")
 
     seed_mode = data["seed_mode"]

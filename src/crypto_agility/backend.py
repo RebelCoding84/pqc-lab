@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 def run_kem_exchange(profile: dict) -> dict:
     """Run a KEM exchange using the requested provider."""
     provider = profile.get("provider")
@@ -24,8 +25,13 @@ def run_mock_exchange(profile: dict) -> dict:
 
 
 def run_liboqs_exchange(profile: dict) -> dict:
-    """Run a KEM exchange via liboqs-python."""
+    """Perform exactly one exchange. The runner owns iteration accounting."""
+    count = profile.get("iterations", 1)
+    if type(count) is not int or count != 1:
+        raise ValueError("The liboqs backend requires exactly one exchange per call.")
+
     import oqs
+
     seed_material = profile.get("seed_material")
     if seed_material is not None:
         _maybe_seed_oqs(oqs, seed_material)
@@ -33,21 +39,20 @@ def run_liboqs_exchange(profile: dict) -> dict:
     algorithm = profile.get("algorithm")
     if not algorithm:
         raise ValueError("Missing algorithm in profile")
-    kem = oqs.KeyEncapsulation(algorithm)
-    public_key = kem.generate_keypair()
-    ciphertext, shared_secret_bob = kem.encap_secret(public_key)
-    shared_secret_alice = kem.decap_secret(ciphertext)
+    with oqs.KeyEncapsulation(algorithm) as kem:
+        public_key = kem.generate_keypair()
+        ciphertext, shared_secret_bob = kem.encap_secret(public_key)
+        shared_secret_alice = kem.decap_secret(ciphertext)
+        if shared_secret_alice != shared_secret_bob:
+            raise ValueError("Shared secret mismatch")
+        mechanism = getattr(kem, "details", {}).get("name", algorithm)
 
-    if shared_secret_alice != shared_secret_bob:
-        raise ValueError("Shared secret mismatch")
-
-    mechanism = getattr(kem, "details", {}).get("name", algorithm)
     response = {
         "status": "success",
         "provider": "liboqs",
         "mechanism": mechanism,
         "shared_secret_length": len(shared_secret_alice),
-        "iterations": profile.get("iterations", 1),
+        "iterations": 1,
     }
     if profile.get("return_shared_secret"):
         response["shared_secret"] = shared_secret_alice

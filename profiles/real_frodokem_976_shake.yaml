@@ -7,5 +7,5 @@ key_exchange:
   seed: 1
   failure_injection: false
 metadata:
-  standard: "NIST PQC (lattice, unstructured LWE)"
-  note: "FrodoKEM-976-SHAKE via liboqs (conservative baseline vs ML-KEM)"
+  classification: "Experimental comparison"
+  note: "Standalone FrodoKEM reference profile for functional checks."

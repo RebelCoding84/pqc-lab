@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""NON-PRODUCTION mock key-exchange runner for crypto-agility orchestration."""
+"""Functional key-exchange runner for mock and experimental liboqs profiles."""
 
 import hashlib
 import hmac
@@ -51,7 +51,9 @@ def run_profile(profile: Profile) -> dict[str, Any]:
                 "derived_shared_secret_length": profile.key_exchange.hybrid.output_len,
                 "kdf": profile.key_exchange.hybrid.kdf,
                 "iterations": profile.key_exchange.iterations,
-                "deterministic": profile.key_exchange.seed_mode == "deterministic",
+                "deterministic": False,
+                "attempted_count": success_count + failure_count,
+                "unattempted_count": 0,
                 "success_count": success_count,
                 "failure_count": failure_count,
                 "elapsed_ms": elapsed_ms,
@@ -59,26 +61,54 @@ def run_profile(profile: Profile) -> dict[str, Any]:
                 "provider": "liboqs",
             }
 
-        backend_result = run_kem_exchange(
-            {
-                "provider": "liboqs",
-                "algorithm": profile.key_exchange.algorithm,
-                "iterations": profile.key_exchange.iterations,
-            }
-        )
-        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        # One invocation of the backend performs one complete KEM exchange.
+        # Count only validated returns. Never copy a requested count into a result.
+        requested = profile.key_exchange.iterations
+        mechanism = None
+        length = None
+        error_types: dict[str, int] = {}
+        for _ in range(requested):
+            try:
+                result = run_kem_exchange(
+                    {"provider": "liboqs", "algorithm": profile.key_exchange.algorithm, "iterations": 1}
+                )
+                name = result.get("mechanism")
+                size = result.get("shared_secret_length")
+                if (
+                    result.get("status") != "success"
+                    or result.get("iterations") != 1
+                    or not isinstance(name, str) or not name
+                    or type(size) is not int or size <= 0
+                    or (success_count and (name, size) != (mechanism, length))
+                ):
+                    raise ValueError("Invalid or inconsistent KEM result")
+            except Exception as exc:
+                # A failed exchange is evidence too. Do not retain provider messages or secrets.
+                failure_count += 1
+                kind = type(exc).__name__
+                error_types[kind] = error_types.get(kind, 0) + 1
+                if isinstance(exc, (ImportError, OSError)):
+                    break
+            else:
+                mechanism, length = name, size
+                success_count += 1
+
+        attempted = success_count + failure_count
         return {
             "profile_name": profile.name,
             "algorithm": profile.key_exchange.algorithm,
-            "iterations": profile.key_exchange.iterations,
-            "deterministic": profile.key_exchange.seed_mode == "deterministic",
-            "success_count": profile.key_exchange.iterations,
-            "failure_count": 0,
-            "elapsed_ms": elapsed_ms,
+            "iterations": requested,
+            "attempted_count": attempted,
+            "unattempted_count": requested - attempted,
+            "deterministic": False,
+            "success_count": success_count,
+            "failure_count": failure_count,
+            "error_types": error_types,
+            "elapsed_ms": (time.perf_counter() - start) * 1000.0,
             "metadata": dict(profile.metadata),
             "provider": "liboqs",
-            "mechanism": backend_result["mechanism"],
-            "shared_secret_length": backend_result["shared_secret_length"],
+            "mechanism": mechanism,
+            "shared_secret_length": length,
         }
 
     for index in range(profile.key_exchange.iterations):

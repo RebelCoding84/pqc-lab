@@ -7,5 +7,5 @@ key_exchange:
   seed: 1
   failure_injection: false
 metadata:
-  standard: "NIST PQC (code-based)"
-  note: "HQC-256 via liboqs (practical code-based KEM baseline)"
+  classification: "Selected in NIST round 4"
+  note: "Historical algorithm label. Confirm the provider version and implementation before use."
