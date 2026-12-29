@@ -1,20 +1,8 @@
-# ML-DSA Verify-Capacity Analysis
+# ML-DSA verification · archived local series
 
-## Executive Summary
-This document summarizes real ML-DSA verify-capacity results from the existing audit dataset under `reports/capacity/mldsa_verify/`. On this host, throughput peaks near concurrency `c8`, then declines through `c10-c24`, and finally stabilizes in a saturated regime from `c32` onward. Tail latency (`p99`) rises sharply after `c8`, while `worker_errors_sum` remains `0` at all measured points.
+Nine [public JSON files](../reports/capacity/mldsa_verify/) identify `ML-DSA-65` as the resolved mechanism. Each point has three verification-only repeats using a pre-generated pool, three seconds of warm-up and 20 seconds of measurement. The exact runtime revision is unconfirmed. See [provider scope](release-notes.md).
 
-## Environment And Context
-- Campaign branch: `campaign-f38-baremetal-2026-03-01`
-- Runtime mode: real provider (`provider=real_mldsa`) with OQS opt-in environment
-- Resolved mechanism in reports: `ML-DSA-65`
-- Dataset location: `reports/capacity/mldsa_verify/`
-- Measured points: `1, 8, 10, 12, 16, 24, 32, 64, 128`
-
-## Benchmark Methodology Summary
-- Operation: verify only (`operation=verify`)
-- Signature pool: `fixtures/signatures/mldsa_verify_pool_10000.jsonl`
-- Profile shape: `warmup_s=3`, `duration_s=20`, `repeats=3`
-- Report interpretation source: JSON `summary` fields
+An important limit applies to the reported percentiles and maxima. In 24 of 27 repeats, `latency_truncated` is true. The latency fields describe retained samples. Operation counters cover the full reporting window. The files report zero worker errors.
 
 ## Measured Points
 Concurrency points measured in this dataset:
@@ -32,26 +20,8 @@ Concurrency points measured in this dataset:
 | 64 | 136215.9399703428 | 0.4606996661398928 | 1.3554269996044848 | 2.1864667702326797 | 6.86633300028916 |
 | 128 | 136596.3206403944 | 0.9248869998070101 | 2.766787833555402 | 4.519687610081746 | 15.157085000282677 |
 
-## Near-Linear Scaling Region
-The strongest throughput growth occurs from `c1` to `c8`, ending at approximately `266,952.61 verify/s`. This region is the closest to near-linear scaling on this host.
+## Interpretation
 
-## Knee Point
-The knee starts shortly after `c8`. `c10` (`~236,174.31`) and `c12` (`~226,273.85`) confirm that throughput no longer improves, while latency percentiles begin widening.
+The highest observed rate was 266,952.61 verifications/s at c8. From c32 to c128 the measured rate stayed near 136,000–137,300 verifications/s while the mean of run-level P99 values rose from 0.994 to 4.520 ms. These observations cannot locate the exact knee or identify the scheduling mechanism responsible.
 
-## Contention Region
-`c16` (`~213,434.00`) shows clear contention with further throughput reduction and increased tail latency relative to `c8-c12`.
-
-## Saturation / Queueing Regime
-`c24` marks transition toward saturation/queueing (`~146,153.55`). From `c32` through `c128`, throughput forms a stable overloaded ceiling (`~136k-146k verify/s`) while `p99` and `max` latencies continue to rise.
-
-## Industrial Relevance
-- For low-latency production sizing on this host, operate near the knee (`c8`, at most `c10`).
-- Use `c24+` measurements for overload behavior characterization, not for low-latency target sizing.
-- Zero `worker_errors_sum` across all points indicates stability under load, but latency/queueing still constrains practical operating windows.
-
-## Conclusion
-- Peak throughput is near `c8`.
-- Practical operating window is around `c8` and at most `c10`.
-- `c24+` is not a good low-latency production region on this host.
-- `c32-c128` indicates a stable overloaded service ceiling around `~136k-146k verify/s`.
-
+The [separate comparison](mldsa_vs_slhdsa_verify_comparison.md) used a different c8 figure. The public JSON files here do not contain the CPU series or the matching SPHINCS+ run records for that table.

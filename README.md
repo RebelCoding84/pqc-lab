@@ -1,266 +1,65 @@
-# PQC Lab (CPU Baseline)
+# PQC Lab
 
-This repository provides a CPU-only, reproducible baseline environment for an EU-style PQC testing lab. The baseline stays green in CI even when optional PQC providers are not installed.
+Experiments in post-quantum migration by [Teppo Reiman](https://github.com/RebelCoding84). I study what applications negotiate, where TLS terminates and how latency changes under load. The reports separate local cryptographic operations from measurements of complete requests.
 
-## Research Publications
+## Selected studies
 
-- **[Windows TLS Reality Check v0.1](docs/windows-tls-reality-check/v0.1/README.md)** (November 2026) — controlled Windows 11 TLS 1.3 experiment comparing Schannel-based clients with Edge, Chrome and Firefox; 48 preregistered measurements plus 12 supplementary browser measurements. [Versioned GitHub Release](https://github.com/RebelCoding84/pqc-lab/releases/tag/windows-tls-reality-check-v0.1).
-- **PQC Capacity Baseline** — [ML-KEM-768 and hybrid Frodo/HQC v0.1.0](https://github.com/RebelCoding84/pqc-lab/releases/tag/v0.1.0-capacity-baseline-2026-02) and [Classic McEliece v0.1.1](https://github.com/RebelCoding84/pqc-lab/releases/tag/v0.1.1-mceliece-complete).
+| Question | Evidence | Scope |
+|---|---|---|
+| [Which Windows clients negotiate hybrid TLS 1.3?](docs/windows-tls-reality-check/v0.1/README.md) | 48 preregistered measurements and 12 supplementary browser measurements across six clients | November 2026 · [Versioned release](https://github.com/RebelCoding84/pqc-lab/releases/tag/windows-tls-reality-check-v0.1) · [CSV](docs/windows-tls-reality-check/v0.1/results.csv) |
+| [How does request latency change through HAProxy?](docs/tls-gateway.md) | 75,600 request records across six load phases and three backend delays | 22 June 2026 · Three VMs · TLS terminates at the gateway |
+| [How do local verification and HTTP measurements differ?](docs/mldsa_vs_slhdsa_verify_comparison.md) | Local host, single VM and two-VM HTTP measurements with distinct timing boundaries | 31 May–2 June 2026 · [API results](reports/campaigns/2026-06-02_mldsa-vs-slhdsa-verify-2vm-http-nodelay-api/report/mldsa_vs_slhdsa_2vm_http_nodelay_comparison.md) |
 
-The Windows TLS release includes reviewed derivative results and automated consistency checks. Original packet captures remain in a private evidence archive; GitHub Actions does not independently rerun the Windows experiment.
+In the Windows experiment, when the server accepted both groups, Schannel clients used X25519 in the initial configuration while the browsers already negotiated X25519MLKEM768. The selected measurements from the modified configuration all showed the hybrid group. The [limitations](docs/windows-tls-reality-check/v0.1/limitations.md) cover the Insider build, browser version changes and the distinction between key exchange and authentication.
 
-## Quickstart
+## Evidence and corrections
 
-1) Install Pixi: https://pixi.sh
-2) Install dependencies:
+- [29 December 2026 · Single-KEM counting correction](docs/crypto_agility_analysis.md). The historical 50/50 claims are withdrawn. The corrected runner counts each exchange separately. The [regression tests](tests/test_liboqs_accounting.py) use a simulated provider.
+- [Capacity release corrections and standards](docs/release-notes.md). The v0.1.1 tag contains a Classic McEliece profile. The [30 May server-VM study](reports/campaigns/2026-05-30_2vm-kem-capacity/report/kem_campaign_report.md) provides the later c1 and c8 measurements.
+- [Public file checksums and omissions](docs/evidence/README.md) document the scope of the published files. The Windows workflow checks the derivative CSV. Original packet captures remain private.
 
-```bash
-pixi install
-```
+## More experiments
 
-3) Run tests:
+| Study | What the data cover |
+|---|---|
+| [Local KEM capacity](docs/pqc_landscape_analysis.md) | [February](docs/capacity/2026-02-28_ryzen9950x_baseline/report.md) and [March](docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/report.md) host measurements, [May KVM draft](reports/campaigns/2026-05-09_fedora-kvm-vm-8vcpu-16gb/report.md) and four server-VM profiles |
+| [ML-DSA verification](docs/mldsa_verify_capacity_analysis.md) | Nine worker counts, repeated measurements and latency sampling limits |
+| [Verification path and vCPU placement](docs/validation/2026-06-07-pqc-verify-path-pinning/README.md) | Public summary tables, including missing dispersion values |
 
-```bash
+## Local setup
+
+Install [Pixi](https://pixi.sh/) on Linux x86-64. The default environment uses the checked-in lockfile. The following commands run the development checks and two mock examples.
+
+```sh
+pixi install --locked
 pixi run test
-```
-
-4) Run demos:
-
-```bash
-pixi run demo-quantum
-pixi run demo-finance
-pixi run demo-energy
-pixi run demo-pqc
-```
-
-## Crypto-Agility Test Harness
-
-This harness proves orchestration, deterministic execution, and profile-driven algorithm switching for key-exchange mock baselines. It does NOT provide real cryptography or security guarantees; the mock algorithms are strictly non-production scaffolding.
-
-Run the example profiles:
-
-```bash
 pixi run python -m crypto_agility.run --profile profiles/mock_ecdh.yaml
 pixi run python -m crypto_agility.run --profile profiles/mock_pqc_kem.yaml
 ```
 
-If you change dependencies (for example adding PyYAML), run `pixi install` to refresh `pixi.lock`.
+Mock examples exercise orchestration and reporting. The [optional provider guide](docs/oqs_opt_in_setup.md) describes the historical liboqs recipe, version caveats and safe output paths for future experiments. Review the [KEM methodology](docs/capacity_methodology.md) and [signature methodology](docs/verify_capacity_methodology.md) before interpreting results.
 
-## Extension Strategy
+The [archived setup and command examples](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/README.md) document the earlier workflow. Read them alongside the corrections above. The main CI runs the Python checks and a container import check for the optional provider. CI does not repeat the hardware, VM or Windows experiments.
 
-The baseline is CPU-only and intentionally minimal. Additional capabilities (PQC provider libraries, GPU acceleration, or containerized deployments) can be added later via Pixi profiles without changing the core baseline.
+<details>
+<summary>Other CPU examples</summary>
 
-## Offline Finance Research Extension
+The original scaffold also includes independent exercises in simulation, energy and offline finance. They contribute no measurements to the PQC studies.
 
-This repository also includes an offline finance research v1 slice that is isolated from the PQC baseline. It loads local CSV fixtures, applies a deterministic quality gate, scores option snapshots for analysis, and exports JSON/CSV reports without network calls or live market adapters.
-
-Run the example:
-
-```bash
+```sh
+pixi run demo-quantum
+pixi run demo-finance
+pixi run demo-energy
+pixi run demo-pqc
 pixi run python examples/finance_option_scoring.py
 ```
 
-## PQC container (opt-in)
+The optional PQC example can report a skip when its provider is unavailable.
 
-Use the PQC container for opt-in runs that include **liboqs** (ML-KEM, Classic McEliece, etc.).
+</details>
 
-Prerequisites:
-- Docker
-- `jq` (Fedora: `sudo dnf install jq`)
+## Citation and license
 
-Build the PQC image:
+Cite the specific report, release tag or commit you used alongside [CITATION.cff](CITATION.cff). The February tag identifies the February capacity baseline only.
 
-```bash
-docker build -f docker/Dockerfile.pqc -t pqc-lab:pqc .
-```
-
-Notes:
-
-- The PQC container image is immutable.
-- These commands assume bash (process substitution `<(...)`).
-
-### Reproducibility check (ML-KEM / liboqs)
-
-Run the ML-KEM profile twice inside the PQC container, save JSON outputs to a mounted `reports/` volume, and compare normalized results with `elapsed_ms` removed.
-
-```bash
-mkdir -p reports
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_mlkem.yaml','--out','/app/reports/run1.json']))"
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_mlkem.yaml','--out','/app/reports/run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/run1.json > /tmp/r1.json
-jq 'del(.elapsed_ms)' reports/run2.json > /tmp/r2.json
-sha256sum /tmp/r1.json /tmp/r2.json
-```
-
-Expected result: diff prints nothing and the two SHA256 hashes match.
-
-### Reproducibility check (Classic McEliece / liboqs)
-
-Run the Classic McEliece profile twice inside the PQC container, save JSON outputs to a mounted `reports/` volume, and compare normalized results with `elapsed_ms` removed. To use a host-side profile, mount `profiles/` read-only into `/app/profiles`. This uses the same `pqc-lab:pqc` image as the ML-KEM run.
-
-Profile: `profiles/real_mceliece.yaml`
-
-```bash
-mkdir -p reports
-
-docker run --rm \
-  -v "$PWD/profiles:/app/profiles:ro" \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','/app/profiles/real_mceliece.yaml','--out','/app/reports/mceliece_run1.json']))"
-
-docker run --rm \
-  -v "$PWD/profiles:/app/profiles:ro" \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','/app/profiles/real_mceliece.yaml','--out','/app/reports/mceliece_run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/mceliece_run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/mceliece_run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/mceliece_run1.json > /tmp/m1.json
-jq 'del(.elapsed_ms)' reports/mceliece_run2.json > /tmp/m2.json
-sha256sum /tmp/m1.json /tmp/m2.json
-```
-
-Expected result: diff prints nothing and the two SHA256 hashes match.
-
-### Reproducibility check (Hybrid / liboqs)
-
-Run each hybrid profile twice inside the PQC container, save JSON outputs to a mounted `reports/` volume, and compare normalized results with `elapsed_ms` removed.
-
-Profiles:
-- `profiles/real_hybrid_mlkem_frodo.yaml`
-- `profiles/real_hybrid_mlkem_hqc.yaml`
-
-```bash
-mkdir -p reports
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_frodo.yaml','--out','/app/reports/hybrid_frodo_run1.json']))"
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_frodo.yaml','--out','/app/reports/hybrid_frodo_run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_frodo_run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_frodo_run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/hybrid_frodo_run1.json > /tmp/hf1.json
-jq 'del(.elapsed_ms)' reports/hybrid_frodo_run2.json > /tmp/hf2.json
-sha256sum /tmp/hf1.json /tmp/hf2.json
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_hqc.yaml','--out','/app/reports/hybrid_hqc_run1.json']))"
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_hqc.yaml','--out','/app/reports/hybrid_hqc_run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_hqc_run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_hqc_run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/hybrid_hqc_run1.json > /tmp/hh1.json
-jq 'del(.elapsed_ms)' reports/hybrid_hqc_run2.json > /tmp/hh2.json
-sha256sum /tmp/hh1.json /tmp/hh2.json
-```
-
-Expected result: diff prints nothing and the two SHA256 hashes match.
-
-## Capacity benchmarks (audit-ready dataset)
-
-Current capacity datasets:
-- `reports/capacity/mlkem768/`
-- `reports/capacity/hybrid_frodo/`
-- `reports/capacity/hybrid_hqc/`
-
-These datasets represent burst-model handshake capacity tests with a concurrency sweep and repeated runs, reported with throughput plus latency percentiles (`p50/p95/p99/max`) and failure counts for audit-oriented engineering comparison.
-
-### Real ML-DSA verify-capacity status (opt-in OQS)
-
-Real ML-DSA verify-capacity measurements are available for:
-`c1, c8, c10, c12, c16, c24, c32, c64, c128`.
-
-Current summary on this host:
-- Peak throughput is near `c8`.
-- Contention begins after `c8` (visible at `c10/c12/c16`).
-- Saturation/queueing behavior is established from `c24` onward.
-- Latest analysis includes CPU telemetry and ML-DSA object-size facts.
-
-References:
-- OQS opt-in setup: `docs/oqs_opt_in_setup.md`
-- Verify methodology: `docs/verify_capacity_methodology.md`
-- ML-DSA analysis (canonical location): `docs/mldsa_verify_capacity_analysis.md`
-- SLH-DSA coarse sweep analysis: `docs/slhdsa_verify_capacity_analysis.md`
-- ML-DSA vs SLH-DSA comparison: `docs/mldsa_vs_slhdsa_verify_comparison.md`
-
-### Reproduce the capacity runs
-
-Methodology and run parameters are documented in `docs/capacity_methodology.md`.
-
-```bash
-export GIT_COMMIT="$(git rev-parse --short HEAD)"
-mkdir -p reports/capacity/mlkem768
-
-docker run --rm \
-  -e GIT_COMMIT="$GIT_COMMIT" \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -m capacity.harness \
-    --profile profiles/real_mlkem.yaml \
-    --concurrency 8 \
-    --duration 60 \
-    --warmup 10 \
-    --out /app/reports/capacity/mlkem768/mlkem768_c8_r1.json
-```
-
-Results are host-specific. For cross-run analysis, compare trends (for example knee point and tail-latency behavior) rather than absolute values.
-
-## Capacity Benchmark Campaigns
-
-Benchmarks are executed on dedicated local hardware; CI validates reproducibility and schema correctness only.
-
-This repository includes audit-ready PQC capacity benchmark campaigns.
-Results are host-specific; compare trends (saturation, tail latency) rather than absolute numbers.
-
-Latest campaign:
-
-- Ryzen 9950X Fedora bare metal (2026-03-01)
-  `docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/executive_summary.md`
-  `docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/report.md`
-
-Campaign datasets include repeatability runs, tail-latency analysis, and CPU saturation measurements for engineering comparison and review.
-
-## Citing
-
-If you use this software or the benchmark datasets, cite the metadata in `CITATION.cff` and reference the tag: `v0.1.0-capacity-baseline-2026-02`. The latest release may appear as `v0.1.0` in GitHub UI.
-
-## License
-
-This project is licensed under the Apache License 2.0. See `LICENSE`.
+[Apache License 2.0](LICENSE) · [Notice](NOTICE) · [Change log](CHANGELOG.md)

@@ -22,13 +22,8 @@
 - Mock provider runs are harness validation only and are not evidence of cryptographic correctness.
 - Results are host/runtime specific and not portable as absolute constants.
 
-## Interpreting Results
-- `LINEAR`: Verify throughput scales close to concurrency increase while tails stay stable.
-- `CONTENTION`: Throughput gains flatten and tail latencies rise as workers contend for shared resources.
-- `QUEUEING`: In-flight pressure rises (`requests_in_flight_max`) and tail latencies widen sharply, signaling saturation.
+## Interpreting results
 
-## Concurrency Sweep Notes
-- `c64` and `c128` are not first-knee discovery points; they are queueing-wall and tail-latency characterization runs after `c8/c16/c32`.
-- `c12` and `c24` are refinement points for industrial operating-window sizing.
-- `c12` refines the peak or near-peak region.
-- `c24` refines the transition from contention toward stable queueing behavior.
+Each point measures a fixed profile in one environment. Inspect per-repeat counts and `latency_truncated` before interpreting percentiles. The retained latency sample may be smaller than the number of completed operations. `requests_in_flight_max` reports concurrency inside the harness. It does not measure scheduler queues or a production service's request backlog.
+
+The CLI reports worker errors through its exit status and refuses to replace an existing report. See the [output guidance](oqs_opt_in_setup.md) and [cross-environment comparison](mldsa_vs_slhdsa_verify_comparison.md).

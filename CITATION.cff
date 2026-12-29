@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: "PQC Lab"
-message: "If you use this software or the benchmark datasets, please cite it."
+message: "Cite PQC Lab and the specific study, release tag or commit used."
 type: software
 authors:
   - family-names: Reiman
@@ -8,7 +8,6 @@ authors:
 year: 2026
 repository-code: "https://github.com/RebelCoding84/pqc-lab"
 license: Apache-2.0
-version: v0.1.0-capacity-baseline-2026-02
 keywords:
   - post-quantum cryptography
   - PQC
@@ -19,4 +18,5 @@ keywords:
   - capacity planning
   - latency
   - throughput
-  - reproducible builds
+  - TLS 1.3
+  - application compatibility

@@ -1,20 +1,8 @@
-# SLH-DSA Verify-Capacity Analysis
+# SPHINCS+ verification · historical summary only
 
-## Executive Summary
-This document summarizes the SLH-DSA coarse verify-capacity sweep on this host using the real OQS-backed provider path. Throughput scales from `c1` to a near-peak at `c32`, then enters overload/queueing behavior at `c64-c128` with sharply rising tail latency.
+**Evidence status · 29 December 2026.** The original note names `SPHINCS+-SHA2-128f-simple` under the workload label `SLH-DSA`. The cited `reports/capacity/slhdsa_verify/` directory and the original per-run CPU telemetry are absent from this snapshot. The table below preserves the historical note. The underlying run values remain unverified. It cannot establish FIPS 205 conformance.
 
-## Environment And Context
-- Runtime mode: real provider (`provider=real_slhdsa`) with OQS opt-in environment.
-- High-level algorithm class: `SLH-DSA`.
-- Resolved OQS mechanism in this dataset: `SPHINCS+-SHA2-128f-simple`.
-- Dataset location: `reports/capacity/slhdsa_verify/`.
-- Measured coarse sweep points: `1, 8, 16, 32, 64, 128`.
-
-## Benchmark Methodology Summary
-- Operation: verify only (`operation=verify`).
-- Signature pool: `fixtures/signatures/slhdsa_verify_pool_10000.jsonl`.
-- Profile shape: `warmup_s=3`, `duration_s=20`, `repeats=3`.
-- Report model: same verify-capacity harness/summary/CPU telemetry and algorithm-fact schema used for ML-DSA.
+The note describes a three-repeat verification-only sweep with a pre-generated pool, a three-second warm-up and 20-second windows. For a separate, traceable summary, use the [31 May host comparison](../reports/campaigns/2026-05-31_mldsa-vs-slhdsa-verify-single-node/report/mldsa_vs_slhdsa_verify_comparison.md).
 
 ## Coarse Sweep Metrics
 
@@ -32,10 +20,3 @@ This document summarizes the SLH-DSA coarse verify-capacity sweep on this host u
 - `public_key_size_bytes`: `32`
 - `secret_key_size_bytes`: `64`
 - `signature_size_bytes`: `17088`
-
-## Interpretation
-- SLH-DSA scales much farther in concurrency than ML-DSA before peaking on this host.
-- `c32` appears to be the peak / near-peak operating point (`~39.48k verify/s`) for this coarse sweep.
-- CPU behavior is strongly compute-driven: process CPU average rises from `~100%` (`c1`) to `~3119%` (`c32`), and system CPU reaches near-full host saturation at `c32-c64`.
-- `c64-c128` shows overload/queueing behavior: throughput flattens/slips (`~38.79k` to `~37.44k`) while `p99` rises sharply (`~7.66 ms` to `~17.64 ms`).
-- Signature payload size is very large relative to ML-DSA (`17088 B` vs `3309 B`), which is operationally significant for transport, buffering, and edge capacity sizing.
