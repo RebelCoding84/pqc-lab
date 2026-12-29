@@ -1,9 +1,16 @@
-# Crypto-Agility PQC Test Report (PQC Lab)
+# Profile-driven KEM checks
+
+> **Correction · 29 December 2026**
+>
+> The original report counted 50 successful exchanges for each of four single-KEM profiles. Those success rates are withdrawn. The original implementation called the provider once and copied the requested iteration count into the success field after that call returned.
+>
+> The [original text](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/docs/crypto_agility_analysis.md#L28-L96), [runner](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/src/crypto_agility/runner.py#L62-L82) and [backend](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/src/crypto_agility/backend.py#L26-L54) are preserved in commit `4991157`. The following review distinguishes the behavior of that code from the number of exchanges performed across the original sessions, which remains unknown. No historical measurement was repeated.
 
 ## 1. Objective
-Demonstrate a reproducible, opt-in PQC testing workflow where key-exchange algorithms can be switched via profiles (crypto-agility), while preserving determinism for auditability.
 
-## 2. Environment
+This early lab exercise explored how configuration profiles select KEM mechanisms and how the runner reports a functional exchange.
+
+## 2. Environment as originally reported
 
 ### Host (local workstation)
 - OS: Fedora (linux-64)
@@ -25,188 +32,62 @@ Demonstrate a reproducible, opt-in PQC testing workflow where key-exchange algor
 - JSON tooling: `jq` on host (used for normalization + diff)
 - Mode: single-KEM + hybrid (HKDF-SHA256)
 
-## 3. Methodology
-- Profiles define algorithm + provider + deterministic seed:
-  - `seed_mode: deterministic`
-  - `seed: 1`
-  - `iterations: 50`
-- Runs emit machine-readable JSON reports to a mounted `reports/` volume.
-- Determinism is verified by removing timing noise (`elapsed_ms`) and comparing normalized outputs:
-  - `diff -u <(jq 'del(.elapsed_ms)' ...) <(jq 'del(.elapsed_ms)' ...)`
-  - SHA256 equality of normalized JSON artifacts.
-- `elapsed_ms` values below are example timings from the latest sanity runs and are treated as non-deterministic.
+## 3. Method
 
-## 4. Algorithms Tested
+The original single-KEM profiles requested 50 iterations and declared a seed. In the reviewed version, the single-KEM path passes no seed material to the provider. A successful invocation checks equality of the encapsulated and decapsulated shared secret. The original demonstration JSON files are absent from this repository snapshot.
 
-### 4.1 ML-KEM (NIST FIPS 203)
-- Algorithm: ML-KEM-768
-- Provider: liboqs
-- Iterations: 50
-- Deterministic: true (seed=1)
-- Result: success_count=50, failure_count=0
-- Shared secret length: 32 bytes
-- Timing example (non-deterministic metric): 25.519632999930764 ms
-- Metadata: standard "NIST FIPS 203", note "ML-KEM (formerly CRYSTALS-Kyber)"
+## 4. Historical single-KEM observations
 
-Sanity run summary (from `reports/run_sanity_mlkem.json`):
-- ok=50, fail=0, ss_len=32, deterministic=true
+| Mechanism | Requested iterations | Backend exchanges per successful invocation | Reported secret length |
+|---|---:|---:|---:|
+| ML-KEM-768 | 50 | 1 | 32 bytes |
+| Classic-McEliece-460896 | 50 | 1 | 32 bytes |
+| FrodoKEM-976-SHAKE | 50 | 1 | 24 bytes |
+| HQC-256 | 50 | 1 | 64 bytes |
 
-### 4.2 Classic McEliece (NIST PQC finalist)
-- Algorithm: Classic-McEliece-460896
-- Provider: liboqs
-- Iterations: 50
-- Deterministic: true (seed=1)
-- Result: success_count=50, failure_count=0
-- Shared secret length: 32 bytes
-- Timing example (non-deterministic metric): 126.8911510005637 ms
-- Metadata: standard "NIST PQC finalist", note "Classic McEliece (code-based KEM) via liboqs"
+The exchange count describes the reviewed implementation. Historical success rates and per-exchange timing remain undetermined.
 
-Sanity run summary (from `reports/mceliece_sanity.json`):
-- ok=50, fail=0, ss_len=32, deterministic=true
+A request for 50 iterations cannot establish either 50 independent key pairs or a measured 1/1 historical success rate. The previously quoted elapsed times cannot be converted to per-operation timings by dividing by 50. Comparisons with the total times of the two-KEM loops are withdrawn.
 
-### 4.3 FrodoKEM-976-SHAKE (NIST PQC, unstructured LWE)
-- Algorithm: FrodoKEM-976-SHAKE
-- Provider: liboqs
-- Iterations: 50
-- Deterministic: true (seed=1)
-- Result: success_count=50, failure_count=0
-- Shared secret length: 24 bytes
-- Timing example (non-deterministic metric): 39.94825500001298 ms
-- Metadata: standard "NIST PQC (lattice, unstructured LWE)", note "FrodoKEM-976-SHAKE via liboqs (conservative baseline vs ML-KEM)"
+## 5. Normalized report comparison
 
-### 4.4 HQC-256 (NIST PQC, code-based)
-- Algorithm: HQC-256
-- Provider: liboqs
-- Iterations: 50
-- Deterministic: true (seed=1)
-- Result: success_count=50, failure_count=0
-- Shared secret length: 64 bytes
-- Timing example (non-deterministic metric): 54.23221000000922 ms
-- Metadata: standard "NIST PQC (code-based)", note "HQC-256 via liboqs (practical code-based KEM baseline)"
+The original notes record equal digests after removing `elapsed_ms`. These SHA-256 values identify the normalized report fields as recorded at the time. Recomputing them requires the original JSON files.
 
-## 5. Reproducibility Results
+| Profile | Historical normalized digest |
+|---|---|
+| Classic McEliece | `5a1b50b1c96639febc3a3f64ee3d1fa1349c73a2604c66add61a13a865910584` |
+| ML-KEM + FrodoKEM | `d76302722e266ef6eb36a6273c426e0f280ccc551dcfd02d2db83e24fdbb5193` |
+| ML-KEM + HQC | `a9bdb660cbcdd3e5ec6755c1ca5bee6dddd2629360b816ed8184a15772057eb7` |
 
-### 5.1 Classic McEliece reproducibility proof
-Two independent runs produced identical normalized JSON (with `elapsed_ms` removed).
-- Normalization: `jq 'del(.elapsed_ms)'`
-- Hash proof (normalized outputs):
-  - `/tmp/m1.json` SHA256: `5a1b50b1c96639febc3a3f64ee3d1fa1349c73a2604c66add61a13a865910584`
-  - `/tmp/m2.json` SHA256: `5a1b50b1c96639febc3a3f64ee3d1fa1349c73a2604c66add61a13a865910584`
+The JSON records include mechanism names, counters and lengths. Different keys, ciphertexts and shared secrets can produce identical values in those fields.
 
-This demonstrates byte-level reproducibility for the deterministic run, excluding timing noise.
+## 6. Two-KEM profiles
 
-## 6. Hybrid Scenarios (Operational)
-
-Hybrid mode combines two liboqs KEMs per iteration and derives a single hybrid shared secret using HKDF-SHA256:
-- HKDF input: `ss1 || ss2`
-- Salt: `pqc-lab-hybrid`
-- Info: `crypto-agility-hybrid`
-- Output length: 32 bytes (profile-defined)
-
-Hybrid mode is an operational orchestration test, not a security proof.
-
-### 6.1 Hybrid ML-KEM-768 + FrodoKEM-976-SHAKE
-- Profile: `profiles/real_hybrid_mlkem_frodo.yaml`
-- Report: `reports/hybrid_mlkem_frodo_sanity.json`
-- Iterations: 50, deterministic seed=1
-- Result: success_count=50, failure_count=0
-- component_shared_secret_lengths: { ML-KEM-768: 32, FrodoKEM-976-SHAKE: 24 }
-- derived_shared_secret_length: 32
-- Timing example (non-deterministic metric): 214.9097870001242 ms
-
-Interpretation: the hybrid run is materially heavier than the single ML-KEM example timing, reflecting the cost of two KEMs plus HKDF.
-
-### 6.2 Hybrid ML-KEM-768 + HQC-256
-- Profile: `profiles/real_hybrid_mlkem_hqc.yaml`
-- Report: `reports/hybrid_mlkem_hqc_sanity.json`
-- Iterations: 50, deterministic seed=1
-- Result: success_count=50, failure_count=0
-- component_shared_secret_lengths: { ML-KEM-768: 32, HQC-256: 64 }
-- derived_shared_secret_length: 32
-- Timing example (non-deterministic metric): 1460.7521759999145 ms
-
-Interpretation: hybrid with HQC-256 is substantially heavier than single-KEM baselines and the Frodo hybrid in these runs.
-
-### 6.3 Reproducibility proofs (hashes)
-Hybrid runs were normalized by removing `elapsed_ms`, then compared via diff and SHA256.
-- ML-KEM-768 + FrodoKEM-976-SHAKE:
-  - `/tmp/hf1.json` == `/tmp/hf2.json`
-  - SHA256: `d76302722e266ef6eb36a6273c426e0f280ccc551dcfd02d2db83e24fdbb5193`
-- ML-KEM-768 + HQC-256:
-  - `/tmp/hh1.json` == `/tmp/hh2.json`
-  - SHA256: `a9bdb660cbcdd3e5ec6755c1ca5bee6dddd2629360b816ed8184a15772057eb7`
-
-Hybrid run commands (PQC container, reports mounted):
-
-```bash
-mkdir -p reports
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_frodo.yaml','--out','/app/reports/hybrid_frodo_run1.json']))"
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_frodo.yaml','--out','/app/reports/hybrid_frodo_run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_frodo_run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_frodo_run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/hybrid_frodo_run1.json > /tmp/hf1.json
-jq 'del(.elapsed_ms)' reports/hybrid_frodo_run2.json > /tmp/hf2.json
-sha256sum /tmp/hf1.json /tmp/hf2.json
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_hqc.yaml','--out','/app/reports/hybrid_hqc_run1.json']))"
-
-docker run --rm \
-  -v "$PWD/reports:/app/reports" \
-  pqc-lab:pqc \
-  pixi run python -c "from crypto_agility.run import main; raise SystemExit(main(['--profile','profiles/real_hybrid_mlkem_hqc.yaml','--out','/app/reports/hybrid_hqc_run2.json']))"
-
-diff -u \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_hqc_run1.json) \
-  <(jq 'del(.elapsed_ms)' reports/hybrid_hqc_run2.json) \
-  || true
-
-jq 'del(.elapsed_ms)' reports/hybrid_hqc_run1.json > /tmp/hh1.json
-jq 'del(.elapsed_ms)' reports/hybrid_hqc_run2.json > /tmp/hh2.json
-sha256sum /tmp/hh1.json /tmp/hh2.json
-```
+The [separate loop](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/src/crypto_agility/runner.py#L26-L45) attempts both components in sequence and derives a secret with HKDF-SHA256 when both succeed. The historical notes record 50 successes and zero failures per profile. Those values have not been independently re-established from the original reports. A configured seed indicates a request only. The optional provider hook can return without applying it.
 
 ## 7. Observations
-- All four single-KEM algorithms and both hybrid scenarios execute through the same harness/provider interface (profile-driven).
-- Algorithm choice materially affects runtime cost under identical iterations and environment:
-  - Single ML-KEM-768 example timing is ~25.52 ms, while hybrid ML-KEM-768 + FrodoKEM-976-SHAKE is ~214.91 ms (example timing).
-  - Hybrid ML-KEM-768 + HQC-256 is ~1460.75 ms (example timing), substantially heavier.
-- Shared secret length varies across mechanisms (24/32/64 bytes); hybrid derived_shared_secret_length is 32 bytes by design.
-- `elapsed_ms` is treated as non-deterministic noise; determinism is proven via JSON normalization.
 
-## 8. Capacity results snapshot (ML-KEM vs Hybrid Frodo vs Hybrid HQC)
+The two-KEM profiles combine ML-KEM-768 with FrodoKEM-976-SHAKE or HQC-256 and derive 32 bytes with HKDF-SHA256. Each successful iteration completes both component exchanges. The TLS experiments elsewhere in this repository use a different combination, X25519MLKEM768.
 
-Capacity runs in this repository are interpreted as engineering performance snapshots under the burst handshake model with concurrency sweeps and percentile latency reporting.
+## 8. Separate capacity measurements
 
-Qualitative observations:
-- ML-KEM: very low tail latency (including P99) at low concurrency, with throughput typically peaking before the highest concurrency tier.
-- Hybrid Frodo: lower single-thread throughput than ML-KEM, with comparatively steadier scaling before tail latency growth becomes dominant.
-- Hybrid HQC: earlier saturation under concurrency and stronger high-percentile tail-latency amplification at high load.
-
-Where the data lives:
-- `reports/capacity/mlkem768/`
-- `reports/capacity/hybrid_frodo/`
-- `reports/capacity/hybrid_hqc/`
-- `reports/capacity/smoke/` (if generated in a local run)
+The [capacity harness](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/src/capacity/harness.py#L482-L534) sets `iterations` to one on a copy of the profile and counts each call independently during a timed measurement window. The [February report](capacity/2026-02-28_ryzen9950x_baseline/report.md) and [May comparison](../reports/campaigns/2026-05-30_2vm-kem-capacity/report/kem_campaign_report.md) describe local workloads. See the [release corrections](release-notes.md) for version and provenance limits.
 
 ## 9. Limitations
-- This work validates orchestration, determinism, and operational behavior.
-- It does not claim cryptographic security proofs, side-channel resistance, or adversarial robustness testing.
-- Hybrid mode is an operational proof of orchestration, not a security or side-channel proof.
+
+The recorded digest comparisons cover normalized report fields. Provider seeding and repeatability of cryptographic outputs remain unverified. This exercise makes no claim about implementation security or standards conformance.
 
 ## 10. Conclusion
-PQC Lab demonstrates crypto-agility with reproducible, profile-driven algorithm switching using liboqs, and produces audit-friendly deterministic artifacts suitable for integration into a wider PQC testing infrastructure.
+
+The exercise illustrates profile selection and functional checks. Use the separately documented capacity campaigns for host-specific throughput and latency, and the TLS studies for negotiated groups and request timing.
+
+## How the corrected runner reports results
+
+For single-KEM liboqs profiles, `iterations` is the requested number of exchanges. The [current runner](../src/crypto_agility/runner.py) passes one exchange to the provider per attempt. A success requires a matching shared secret and a valid response with consistent mechanism and length.
+
+- `attempted_count = success_count + failure_count`
+- `iterations = attempted_count + unattempted_count`
+- An import or operating-system error stops further attempts. A failed exchange counts as a failure. The CLI exits with a nonzero status on incomplete or failed work.
+- `deterministic: false` means the runner makes no reproducibility promise for liboqs output. The mock path still supports deterministic fixtures.
+
+The [accounting tests](../tests/test_liboqs_accounting.py) simulate 1, 3 and 50 calls. One test injects a mismatch and expects 49 successes and one failure. These are software checks with test doubles. They add no performance data.

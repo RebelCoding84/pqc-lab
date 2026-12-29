@@ -1,105 +1,26 @@
-# PQC Deployment Landscape Analysis
-## PQC Lab Capacity Benchmark Interpretation
+# What local KEM capacity measurements show
 
-This document interprets the benchmark results produced in the PQC Lab capacity campaigns.  
-The goal is not to compare absolute performance numbers, but to understand infrastructure behavior under different post-quantum cryptographic families.
+**Scope revised 29 December 2026.** The earlier discussion inferred memory pressure, cache behavior and a Classic McEliece saturation point without linked measurements for those conclusions. Those inferences and deployment recommendations are withdrawn. See the [release corrections](release-notes.md).
 
-Benchmarks were executed on dedicated local hardware using a containerized execution model.
+## Server VM · 30 May 2026
 
----
+The [campaign report](../reports/campaigns/2026-05-30_2vm-kem-capacity/report/kem_campaign_report.md) records the following results at eight workers. The server VM ran the local KEM workload. The second VM provided network checks and monitoring.
 
-## 1. Knee Point Analysis
+| Profile | Mean operations/s | P99.9 (ms) |
+|---|---:|---:|
+| ML-KEM-768 | 13,166.71 | 2.1036 |
+| ML-KEM + FrodoKEM | 1,847.83 | 14.0361 |
+| ML-KEM + HQC | 257.62 | 31.3534 |
+| Classic McEliece 460896 | 114.56 | 174.4542 |
 
-The knee point represents the concurrency level where throughput growth stops scaling linearly and latency begins increasing disproportionately.
+Classic McEliece was measured only at one and eight workers. The c1 observation was 15.65 operations/s. A saturation point, a network penalty and a memory bottleneck cannot be established from those two points.
 
-Observations:
+For ML-KEM + HQC, throughput stayed close to 257 operations/s at 8, 32 and 64 workers while P99.9 rose from 31.35 to 437.90 ms. In this experiment a stable rate concealed a substantial change in tail latency. The cause requires separate evidence.
 
-- ML-KEM shows near-linear scaling until medium concurrency.
-- Hybrid schemes introduce earlier saturation due to additional computation.
-- Classic McEliece reaches throughput stability earlier but maintains predictable scaling.
+## Choosing the right measurement
 
-Interpretation:
+- The [February](capacity/2026-02-28_ryzen9950x_baseline/report.md) and [March](capacity/2026-03-01_ryzen9950x_fedora_baremetal/report.md) datasets count local operations. The two-KEM profiles combine two post-quantum mechanisms with HKDF.
+- The [KVM study](../reports/campaigns/2026-05-09_fedora-kvm-vm-8vcpu-16gb/report.md) is a draft. Host resources and software differ across environments. The study cannot isolate virtualization overhead.
+- The [TLS gateway study](tls-gateway.md) uses X25519 and X25519MLKEM768. It measures requests through a TLS terminator. The two-KEM profiles above have different semantics.
 
-The knee point indicates the safe operational concurrency range for production deployment before tail latency risk increases.
-
----
-
-## 2. Latency Wall
-
-Latency wall refers to the region where tail latency (p99/p99.9) increases rapidly while throughput remains mostly constant.
-
-Observed behavior:
-
-- ML-KEM latency increases gradually.
-- HQC introduces visible tail expansion under high concurrency.
-- McEliece exhibits sharp latency growth despite stable throughput.
-
-Interpretation:
-
-This suggests serialization and memory pressure rather than raw CPU exhaustion.
-
----
-
-## 3. CPU Saturation Characteristics
-
-CPU utilization analysis shows:
-
-- ML-KEM primarily CPU-bound.
-- Hybrid modes increase sustained CPU load.
-- McEliece reaches high process CPU usage while system CPU remains stable.
-
-Interpretation:
-
-McEliece workload shifts bottlenecks away from arithmetic operations toward data handling overhead.
-
----
-
-## 4. Memory and Network Dominance
-
-Classic McEliece introduces significantly larger key material.
-
-Observed effects:
-
-- Increased cache pressure
-- Higher latency variance
-- Reduced scaling efficiency under concurrency
-
-Interpretation:
-
-Infrastructure planning must consider memory bandwidth and serialization overhead, not only CPU performance.
-
----
-
-## 5. Deployment Implications
-
-The combined dataset demonstrates a realistic PQC deployment spectrum:
-
-| Role | Algorithm |
-|------|-----------|
-| Default PQC | ML-KEM |
-| Conservative fallback | FrodoKEM |
-| Hybrid transition | HQC |
-| Extreme fallback | Classic McEliece |
-
-Organizations may not deploy McEliece as default, but must understand infrastructure impact if regulatory fallback capability is required.
-
----
-
-## 6. Key Engineering Insight
-
-PQC migration is not only a cryptographic problem but an infrastructure scaling problem.
-
-Performance bottlenecks shift depending on algorithm family:
-
-- CPU-bound → lattice schemes
-- Memory/serialization-bound → code-based schemes
-
----
-
-## 7. Conclusion
-
-The PQC Lab benchmark demonstrates that post-quantum readiness requires capacity modeling across multiple cryptographic families.
-
-Trend comparison is more meaningful than absolute performance values.
-
-The dataset provides an engineering baseline for evaluating PQC deployment risk.
+Compare a workload to its latency and capacity requirements under the same conditions. Authentication, interoperability, certificate handling and fallback policies require separate checks.

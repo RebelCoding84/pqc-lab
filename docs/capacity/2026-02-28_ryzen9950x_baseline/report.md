@@ -1,49 +1,13 @@
-# PQC Capacity Benchmark Report
+# Local KEM operations at concurrency 32 · 28 February 2026
 
-## Methodology
-This dataset is generated from enterprise-proof capacity runs with fixed concurrency and repeat controls to support direct comparison across algorithm profiles.
+This retrospective summary uses the nine `*_c32_run*.json` files in the [February baseline](https://github.com/RebelCoding84/pqc-lab/tree/4991157d8b34355ac32f8a40bff53f86afb1a950/reports/capacity). Each of the three profiles has three 60-second measurement windows following 10 seconds of warm-up per run. Each call was configured for one iteration. One operation here means a local profile invocation. TLS negotiation, authentication and network transport were outside the measurement.
 
-- Workload profile: burst handshake model with per-handshake latency collection.
-- Concurrency: `32` worker threads for enterprise-proof runs.
-- Repeats: `3` full warmup+measurement cycles per profile.
-- Percentiles: latency summaries include standard tail metrics with explicit `p99.9` reporting.
-- CPU measurement: both process-level and system-level CPU series are sampled and summarized (average and peak), with load average and logical CPU context included in output.
+| Profile | Mean operations/s | Mean of run P99 values (ms) | Reported failures |
+|---|---:|---:|---:|
+| ML-KEM-768 | 20,551.19 | 4.112 | 0 |
+| ML-KEM-768 + FrodoKEM-976-SHAKE | 4,219.73 | 11.204 | 0 |
+| ML-KEM-768 + HQC-256 | 502.43 | 71.584 | 0 |
 
-## Results Overview
-The dataset is organized across three algorithm classes:
-- ML-KEM
-- Hybrid ML-KEM+Frodo
-- Hybrid ML-KEM+HQC
+Each column uses the arithmetic mean of the three per-run values, except failures, which are summed. The P99 column describes the mean of three percentiles. The original reports provide no pooled percentile or P99.9. All nine c32 reports record `latency_truncated=false`.
 
-| Algorithm | Throughput | P99 | P99.9 | CPU Behaviour |
-|-----------|-----------|-----|------|---------------|
-| ML-KEM | TBD | TBD | TBD | TBD |
-| Hybrid ML-KEM+Frodo | TBD | TBD | TBD | TBD |
-| Hybrid ML-KEM+HQC | TBD | TBD | TBD | TBD |
-
-## Observed Behaviour
-Across profiles, scaling characteristics diverge as concurrency pressure increases:
-- Throughput scaling differs by algorithm class, with lightweight profiles sustaining higher effective handshake rates before flattening.
-- Queueing effects become visible as worker demand exceeds efficient scheduling capacity; this appears first in tail metrics before median latency moves substantially.
-- Tail latency growth (`P99` and `P99.9`) is a primary stress indicator and increases faster for heavier hybrid operations.
-- CPU saturation evidence is captured by system/process peak utilization trends and reduced marginal throughput gain at fixed higher concurrency.
-
-## Interpretation
-The measurements separate into two operational regimes:
-- Compute-bound regime: added workers produce near-proportional throughput improvements while latency remains controlled.
-- Orchestration-bound regime: scheduler contention and runnable-queue pressure dominate, causing diminishing throughput gains and accelerated tail-latency expansion.
-
-This framing helps distinguish algorithmic compute cost from runtime orchestration overhead under load.
-
-## Reproducibility
-Reproducibility controls are built into execution and reporting:
-- Runtime isolation through Docker (`pqc-lab:pqc` image).
-- Dependency and toolchain consistency through Pixi-managed environments.
-- Provenance metadata captured in report payloads, including `git_commit`, platform details, and benchmark configuration parameters.
-
-Together, these controls support repeat runs, audit review, and cross-run comparability.
-
-## Dataset Location
-Primary dataset directories:
-- `reports/capacity/`
-- `reports/enterprise_proof/`
+The [file manifest](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/docs/capacity_dataset_manifest.md) identifies the files. The [1 March campaign](https://github.com/RebelCoding84/pqc-lab/blob/4991157d8b34355ac32f8a40bff53f86afb1a950/docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/report.md) reports additional percentiles from a separate series. The exact February build still needs confirmation.

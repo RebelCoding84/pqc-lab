@@ -32,39 +32,9 @@ Method details (workload model, warmup/measurement protocol, repeat controls, li
 
 This campaign used burst handshakes with `duration=60s`, `warmup=10s`, percentiles `50,95,99,99.9`, and `repeats=3` at C32/C64 (plus one HQC stress run at C128 with `repeats=2`).
 
-## Reproduce (Host-Specific)
+## Reproduction status
 
-These results are host-specific; use reproduction primarily for trend comparison on the same hardware/OS/runtime class.
-
-```bash
-# Run C=32 and C=64 for all three profiles (repeats=3)
-for profile in real_mlkem real_hybrid_mlkem_frodo real_hybrid_mlkem_hqc; do
-  for c in 32 64; do
-    docker run --rm -v "$PWD":/work -w /work pqc-lab:pqc \
-      python -m capacity.harness \
-      --profile "profiles/${profile}.yaml" \
-      --concurrency "$c" \
-      --duration 60 \
-      --warmup 10 \
-      --repeats 3 \
-      --percentiles "50,95,99,99.9" \
-      --cpu-sample-interval 1.0 \
-      --out "docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/results/repro_${profile}_c${c}_reps3.json"
-  done
-done
-
-# Run HQC stress point (C=128, reps=2)
-docker run --rm -v "$PWD":/work -w /work pqc-lab:pqc \
-  python -m capacity.harness \
-  --profile profiles/real_hybrid_mlkem_hqc.yaml \
-  --concurrency 128 \
-  --duration 60 \
-  --warmup 10 \
-  --repeats 2 \
-  --percentiles "50,95,99,99.9" \
-  --cpu-sample-interval 1.0 \
-  --out docs/capacity/2026-03-01_ryzen9950x_fedora_baremetal/results/repro_real_hybrid_mlkem_hqc_c128_reps2_stress.json
-```
+The included [results](results/) describe historical measurements. The earlier directions referenced a mutable local image tag. The recorded c32 revision predates the repeat-capable implementation. Reconstructing the exact build requires the original image or a record of local changes. Preserve this series separately from any future run. The [methodology](../../capacity_methodology.md) explains the counters and [release notes](../../release-notes.md) describe provider versions.
 
 ## Helper: jq Extraction
 
