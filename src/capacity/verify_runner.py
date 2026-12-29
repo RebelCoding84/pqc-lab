@@ -7,6 +7,7 @@ import json
 import math
 import statistics
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -73,6 +74,7 @@ class PoolCursor:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Signature verify capacity benchmark runner.")
     parser.add_argument("--profile", help="Path to benchmark YAML profile.")
+    parser.add_argument("--output-dir", type=Path, help="Override the report directory for this invocation.")
     parser.add_argument(
         "--list-providers",
         action="store_true",
@@ -92,18 +94,28 @@ def main(argv: list[str] | None = None) -> int:
     profile_path = Path(args.profile)
     try:
         profile = load_verify_profile(profile_path)
+        output_path = _build_output_path(profile)
+        if args.output_dir is not None:
+            output_path = args.output_dir / output_path.name
+        elif profile.output_dir == Path("reports/capacity/mldsa_verify"):
+            # Keep the published profile paths usable without modifying historical data.
+            base = Path("reports/local/mldsa_verify")
+            base.mkdir(parents=True, exist_ok=True)
+            output_path = Path(tempfile.mkdtemp(prefix="run-", dir=base)) / output_path.name
+        if output_path.exists():
+            raise FileExistsError(f"Refusing to overwrite {output_path}")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
         report = run_verify_benchmark(profile, profile_path=profile_path)
+        payload = json.dumps(report, indent=2, sort_keys=True)
+        with output_path.open("x", encoding="utf-8") as stream:
+            stream.write(payload + "\n")
     except (OSError, yaml.YAMLError, ValueError, ProviderError) as exc:
         print(f"fatal: {exc}", file=sys.stderr)
         return 1
 
-    output_path = _build_output_path(profile)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(report, indent=2, sort_keys=True)
-    output_path.write_text(payload + "\n", encoding="utf-8")
     print(payload)
     print(f"report_path={output_path}")
-    return 0
+    return int(report["summary"]["worker_errors_sum"] > 0)
 
 
 def load_verify_profile(path: Path) -> VerifyBenchmarkProfile:

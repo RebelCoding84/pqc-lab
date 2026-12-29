@@ -66,7 +66,7 @@ class Metrics:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Audit-ready key-exchange capacity harness."
+        description="Local KEM profile capacity harness."
     )
     parser.add_argument("--profile", required=True, help="Path to YAML profile.")
     parser.add_argument(
@@ -108,6 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="Output JSON path.")
     args = parser.parse_args(argv)
 
+    out_path = Path(args.out)
+    if out_path.exists():
+        print(f"fatal: refusing to overwrite {out_path}", file=sys.stderr)
+        return 1
     profile_path = Path(args.profile)
     try:
         profile_dict, profile_obj = _load_profile_once(profile_path)
@@ -142,16 +146,18 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     payload = json.dumps(report, indent=2, sort_keys=True)
-    out_path = Path(args.out)
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(payload + "\n", encoding="utf-8")
+        with out_path.open("x", encoding="utf-8") as stream:
+            stream.write(payload + "\n")
     except OSError as exc:
         print(f"fatal: could not write output: {exc}", file=sys.stderr)
         return 1
 
     print(payload)
-    return 0
+    return int(bool(report["errors"]) or any(
+        item["failure_count"] or not item["success_count"] for item in report["repeats"]
+    ))
 
 
 def _positive_int(value: str) -> int:
@@ -290,6 +296,7 @@ def _run_harness(
         {
             "results": repeat_payload["results"],
             "latency_ms": repeat_payload["latency_ms"],
+            "latency_truncated": repeat_payload["latency_truncated"],
             "cpu": repeat_payload["cpu"],
             "success_count": repeat_payload["success_count"],
             "failure_count": repeat_payload["failure_count"],
@@ -444,8 +451,8 @@ def _mean_or_none(values: list[float | None]) -> float | None:
 def _build_environment() -> dict[str, Any]:
     python_version = _safe_platform_value(platform.python_version)
     return {
-        "type": "bare_metal_container",
-        "image": "pqc-lab:pqc",
+        "type": os.environ.get("PQC_ENVIRONMENT") or "unknown",
+        "image": os.environ.get("PQC_IMAGE") or "unknown",
         "cpu_count": int(os.cpu_count() or 0),
         "platform": _safe_platform_value(platform.platform),
         "processor": _safe_platform_value(platform.processor),
@@ -804,6 +811,7 @@ def _build_internal_error_report(
         {
             "results": copy.deepcopy(default_results),
             "latency_ms": copy.deepcopy(latency_summary),
+            "latency_truncated": False,
             "cpu": copy.deepcopy(cpu_summary),
             "success_count": 0,
             "failure_count": 0,

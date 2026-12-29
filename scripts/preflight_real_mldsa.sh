@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
-export OQS_INSTALL_PATH=/home/rebel/_oqs
+export OQS_INSTALL_PATH="${OQS_INSTALL_PATH:-$REPO_ROOT/.vendor/liboqs}"
 if [ -d "$OQS_INSTALL_PATH/lib64" ]; then
   export LD_LIBRARY_PATH="$OQS_INSTALL_PATH/lib64:${LD_LIBRARY_PATH:-}"
 else
@@ -70,6 +70,10 @@ def _load_sig_mechanisms() -> list[str]:
             return sorted(str(item) for item in values if isinstance(item, str))
     return []
 
+
+for name in ("oqs_version", "oqs_python_version"):
+    version = getattr(oqs, name, None)
+    print(f"{name}={version() if callable(version) else 'unknown'}")
 
 mechanisms = _load_sig_mechanisms()
 if not mechanisms:

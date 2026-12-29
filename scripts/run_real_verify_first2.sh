@@ -7,11 +7,12 @@ POOL_DIR="$REPO_ROOT/fixtures/signatures"
 POOL_PATH="$POOL_DIR/mldsa_verify_pool_10000.jsonl"
 PROFILE_C1="$REPO_ROOT/profiles/verify_capacity/mldsa_verify_c1.yaml"
 PROFILE_C8="$REPO_ROOT/profiles/verify_capacity/mldsa_verify_c8.yaml"
-OUT_DIR="$REPO_ROOT/reports/capacity/mldsa_verify"
+mkdir -p "$REPO_ROOT/reports/local/mldsa_verify"
+OUT_DIR=$(mktemp -d "$REPO_ROOT/reports/local/mldsa_verify/run-XXXXXXXX")
 OUT_C1="$OUT_DIR/mldsa_verify_capacity_real_mldsa_ml-dsa_c1.json"
 OUT_C8="$OUT_DIR/mldsa_verify_capacity_real_mldsa_ml-dsa_c8.json"
 
-export OQS_INSTALL_PATH=/home/rebel/_oqs
+export OQS_INSTALL_PATH="${OQS_INSTALL_PATH:-$REPO_ROOT/.vendor/liboqs}"
 if [ -d "$OQS_INSTALL_PATH/lib64" ]; then
   export LD_LIBRARY_PATH="$OQS_INSTALL_PATH/lib64:${LD_LIBRARY_PATH:-}"
 else
@@ -40,10 +41,10 @@ else
 fi
 
 echo "Running verify profile: $PROFILE_C1"
-python -m capacity.verify_runner --profile "$PROFILE_C1"
+python -m capacity.verify_runner --output-dir "$OUT_DIR" --profile "$PROFILE_C1"
 
 echo "Running verify profile: $PROFILE_C8"
-python -m capacity.verify_runner --profile "$PROFILE_C8"
+python -m capacity.verify_runner --output-dir "$OUT_DIR" --profile "$PROFILE_C8"
 
 if [ ! -f "$OUT_C1" ]; then
   echo "ERROR: expected output report was not created: $OUT_C1" >&2

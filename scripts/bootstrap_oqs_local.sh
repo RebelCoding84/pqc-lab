@@ -12,7 +12,7 @@ LIBOQS_SRC_DIR="$VENDOR_DIR/liboqs-src"
 LIBOQS_BUILD_DIR="$LIBOQS_SRC_DIR/build"
 LIBOQS_PY_SRC_DIR="$VENDOR_DIR/liboqs-python-src"
 
-export OQS_INSTALL_PATH=/home/rebel/_oqs
+export OQS_INSTALL_PATH="${OQS_INSTALL_PATH:-$REPO_ROOT/.vendor/liboqs}"
 if [ -d "$OQS_INSTALL_PATH/lib64" ]; then
   export LD_LIBRARY_PATH="$OQS_INSTALL_PATH/lib64:${LD_LIBRARY_PATH:-}"
 else
